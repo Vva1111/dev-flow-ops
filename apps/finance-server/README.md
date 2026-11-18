@@ -13,7 +13,9 @@ pnpm dev-finance
 
 `pnpm dev-finance`는 Finance 화면과 서버를 함께 실행한다. 서버만 실행하려면 `pnpm dev-finance-server`를 사용한다. 서버는 로컬 `http://127.0.0.1:3001`에서 실행되며, 포트가 사용 중이면 다른 포트로 전환하지 않고 오류를 출력한다. 개발 중 소스 변경은 `node --watch`가 감지해 서버를 재시작한다.
 
-`GET /api/health`는 `{"status":"ok","service":"finance-server"}`를 반환한다. 이 경로는 서버 프로세스의 응답 여부를 확인하며 DB 연결 상태를 의미하지 않는다. Finance Vite 개발 서버의 `/api` 요청은 이 서버로 전달한다. 배포용 프록시는 별도 구성한다.
+`FINANCE_HOST`로 수신 주소를 지정할 수 있으며 기본값은 `127.0.0.1`이다. Docker 서버 이미지는 컨테이너 간 접근을 위해 `0.0.0.0`을 사용한다. 포트는 3001로 고정한다.
+
+`GET /api/health`는 `{"status":"ok","service":"finance-server"}`를 반환한다. 이 경로는 서버 프로세스의 응답 여부를 확인하며 DB 연결 상태를 의미하지 않는다. Finance Vite 개발 서버의 `/api` 요청은 이 서버로 전달한다. 컨테이너용 프록시와 이미지 준비 절차는 [배포 안내](../../deploy/README.md)를 따른다.
 
 빌드와 빌드 결과 실행 명령은 다음과 같다.
 

@@ -1,0 +1,51 @@
+name: OCI SSH Check
+
+on:
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  ssh-check:
+    name: OCI SSH 접속 확인
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    steps:
+      - name: 서버 호스트 키 검증 및 SSH 접속
+        shell: bash
+        env:
+          OCI_HOST: ${{ vars.OCI_HOST }}
+          OCI_USER: ${{ vars.OCI_USER }}
+          OCI_SSH_PORT: ${{ vars.OCI_SSH_PORT }}
+          OCI_SSH_PRIVATE_KEY: ${{ secrets.OCI_SSH_PRIVATE_KEY }}
+          OCI_SSH_KNOWN_HOSTS: ${{ secrets.OCI_SSH_KNOWN_HOSTS }}
+        run: |
+          set -euo pipefail
+          : "${OCI_HOST:?OCI_HOST Variable이 필요합니다}"
+          : "${OCI_USER:?OCI_USER Variable이 필요합니다}"
+          : "${OCI_SSH_PORT:?OCI_SSH_PORT Variable이 필요합니다}"
+          : "${OCI_SSH_PRIVATE_KEY:?OCI_SSH_PRIVATE_KEY Secret이 필요합니다}"
+          : "${OCI_SSH_KNOWN_HOSTS:?OCI_SSH_KNOWN_HOSTS Secret이 필요합니다}"
+
+          umask 077
+          ssh_dir=$(mktemp -d)
+          trap 'rm -rf -- "$ssh_dir"' EXIT
+          printf '%s\n' "$OCI_SSH_PRIVATE_KEY" > "$ssh_dir/key"
+          printf '%s\n' "$OCI_SSH_KNOWN_HOSTS" > "$ssh_dir/known_hosts"
+
+          ssh -F /dev/null -T \
+            -i "$ssh_dir/key" \
+            -p "$OCI_SSH_PORT" \
+            -o BatchMode=yes \
+            -o IdentitiesOnly=yes \
+            -o StrictHostKeyChecking=yes \
+            -o UserKnownHostsFile="$ssh_dir/known_hosts" \
+            -o GlobalKnownHostsFile=/dev/null \
+            -o ConnectTimeout=15 \
+            -o ConnectionAttempts=1 \
+            -o ServerAliveInterval=15 \
+            -o ServerAliveCountMax=2 \
+            -l "$OCI_USER" \
+            "$OCI_HOST" \
+            'set -eu; whoami; uname -srm; printf "OCI SSH OK\n"'

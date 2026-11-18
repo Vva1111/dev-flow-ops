@@ -287,6 +287,22 @@ Finance 브라우저 검증의 설치·실행과 격리 방식은 [Finance E2E �
 - `pnpm lint:docs`는 Markdown 14개 파일을 검사해 통과했고 `git diff --check`도 통과했다. 앱 코드·Compose·CI 실행 설정은 이번 문서 갱신에서 변경하지 않았다.
 - 앱 검사·E2E·GitHub CI·OCI 접속은 재실행하지 않았다. 기존 확인 기록은 이전 점검 결과로 남겼으며 새로운 검증 결과로 취급하지 않는다.
 
+### 2026-11-17 OCI SSH 접속 확인 워크플로 추가
+
+- `pnpm lint:docs`는 최초 실행에서 샌드박스의 Git 하위 프로세스 실행 제한으로 실패했으며, 권한 확장 후 다시 실행해 Markdown 14개 파일 검사를 통과했다. `git diff --check`도 통과했다.
+- GitHub Actions 실행과 실제 OCI SSH 접속은 아직 검증하지 않았다. 앱 코드 변경이 없어 앱 테스트·빌드·E2E는 실행하지 않았다.
+
+### 2026-11-17 이미지 빌드와 GHCR 발행 구성
+
+- `pnpm lint:docs`는 Markdown 14개 파일 검사를 통과했고 `git diff --check`도 통과했다. Git 하위 프로세스 제한을 피하기 위해 문서 검사는 앞서 승인된 권한 확장으로 실행했다.
+- `python3`의 PyYAML로 CI·SSH 워크플로와 Compose의 YAML 3개 파일을 읽었으며, 워크플로의 run 블록 13개를 `bash -n`으로 확인해 구문 검사를 통과했다. GitHub Actions의 전체 스키마·표현식이나 Dockerfile의 실제 빌드를 검증한 결과는 아니다.
+- 현재 환경에서 `command -v docker`와 `command -v actionlint`는 설치 경로를 찾지 못했다. 실제 이미지 빌드·GHCR push·Nginx 실행·컨테이너 간 통신·볼륨 권한·amd64와 arm64 실행은 검증하지 않았다. 앱 테스트·빌드·E2E는 사용자 작업 규칙에 따라 실행하지 않았다.
+
+### 2026-11-17 이미지 태그의 한국 시간 적용
+
+- `pnpm lint:docs`는 Markdown 14개 파일 검사를 통과했고 `git diff --check`도 통과했다. 문서 검사는 앞서 승인된 권한 확장으로 실행했다.
+- `python3`의 PyYAML로 CI YAML을 읽고 run 블록 13개를 `bash -n`으로 확인해 구문 검사를 통과했다. 실제 Actions의 공통 output 전달과 GHCR 태그 발행은 검증하지 않았다. 앱 테스트·빌드는 실행하지 않았다.
+
 ## 7. 화면 다국어 작업
 
 - Finance와 포털은 각각 `src/i18n/index.ts`에서 i18next를 초기화하고 `src/main.tsx`에서 화면 렌더링 전에 불러온다. 번역 JSON은 앱별 `src/i18n/locales/ko.json`, `en.json`에서 관리하며 네트워크 요청 없이 번들에 포함한다.
@@ -372,7 +388,8 @@ pnpm --filter @devflowops/finance-web test
 
 - `.github/workflows/ci.yml`은 main 대상 PR의 생성·추가 push·재개·Draft 해제, main push와 수동 실행에서 동작한다. Ubuntu 24.04에서 `.nvmrc`와 루트 packageManager 버전을 사용하고 frozen lockfile로 설치한다.
 - quality 작업은 lint·타입 검사·단위/API 테스트·빌드를 순서대로 실행한다. 별도 E2E 작업은 Chromium과 OS 의존성을 설치하고 실행별 임시 DB를 사용한다. 취소되지 않은 실행은 HTML 보고서와 실패 증거를 Artifact로 7일 보관한다. 설치 실패 시 보고서가 없을 수 있다.
-- 각 CI 작업은 15분으로 제한하고 같은 ref의 이전 실행을 취소한다. pnpm 저장소만 캐시하며 Turbo와 브라우저 캐시는 실행 간 저장하지 않는다.
+- main의 검증 성공 후 이어지는 이미지 발행은 [GHCR 이미지 발행](#13-ghcr-이미지-발행)을 따른다. PR의 필수 검사와 이미지 발행 권한을 구분한다.
+- quality·E2E 작업은 각각 15분으로 제한하고 같은 ref의 이전 실행을 취소한다. pnpm 저장소만 캐시하며 Turbo와 브라우저 캐시는 실행 간 저장하지 않는다.
 - `.github/workflows/auto-merge.yml`은 CI가 성공한 같은 저장소의 협업자 PR에 자동 병합을 적용한다. 별도 라벨이나 수동 예약은 필요 없다. Draft는 제외하며 최신 커밋이 검사한 커밋과 다르면 건너뛴다. 조건은 [결정 기록](DECISIONS.md#2026-11-14--pr-ci와-자동-병합-운영)을 따른다.
 - 최초 적용은 두 워크플로를 main에 병합해야 한다. workflow_run은 기본 브랜치에 있는 워크플로로 실행되므로 최초 PR의 자동 병합은 수동으로 진행해야 할 수 있다.
 - GitHub Settings의 General에서 Allow auto-merge와 squash merge를 허용한다. Rulesets에서 main 대상 Active 규칙에 PR 필수, 두 CI 작업의 성공 필수, 강제 push 차단과 삭제 차단을 설정한다. 리뷰 승인 수는 0으로 두고 bypass는 추가하지 않는다. Restrict updates는 켜지 않는다.
@@ -382,7 +399,7 @@ pnpm --filter @devflowops/finance-web test
 
 ## 12. OCI SSH 배포 준비
 
-OCI는 GHCR 이미지를 받아 Compose로 실행하는 배포 대상으로 준비한다. 현재 배포 워크플로는 없으며 SSH 방식은 준비 안내 단계다. OCI에 self-hosted runner를 등록하거나 PR CI 실행 위치를 바꾸지 않았다.
+OCI는 GHCR 이미지를 받아 Compose로 실행하는 배포 대상으로 준비한다. 현재 배포 워크플로는 없으며 별도의 수동 SSH 접속 확인 워크플로만 구성했다. OCI에 self-hosted runner를 등록하거나 PR CI 실행 위치를 바꾸지 않았다.
 
 ### 접속 정보 등록
 
@@ -392,12 +409,30 @@ OCI는 GHCR 이미지를 받아 Compose로 실행하는 배포 대상으로 준�
 - OCI 네트워크 규칙과 서버 방화벽에서 실제 runner의 SSH 접속 경로를 허용해야 한다. 배포 계정의 Docker 실행 권한과 배포 디렉터리 권한도 확인한다. Docker 권한은 호스트에 큰 권한을 주므로 필요한 계정에만 부여한다.
 - GHCR 이미지가 비공개라면 별도 pull 인증을 구성한다. 공개 이미지는 익명 pull이 가능하다. 토큰 도입과 보관 방식은 실제 배포 구현 시 결정한다.
 
+### SSH 접속 확인 실행
+
+- `.github/workflows/oci-ssh-check.yml`을 main에 반영한 뒤 GitHub Actions에서 `OCI SSH Check` → `Run workflow` → main을 선택해 실행한다. main 이외의 ref에서는 작업을 건너뛴다. PR이나 push로 자동 실행하지 않는다.
+- 위 Variables 3개와 Secrets 2개를 모두 등록해야 한다. 개인키는 암호 입력 없이 사용할 수 있어야 하며, known_hosts의 주소·포트는 실제 접속 대상과 일치해야 한다.
+- GitHub 호스팅 Ubuntu runner에서 호스트 키 검증을 필수로 적용하고 SSH로 `whoami`, `uname -srm`, 성공 문구 출력을 실행한다. 로그의 `OCI SSH OK`와 작업 성공 여부를 확인한다. 배포나 DB 변경 명령은 실행하지 않는다.
+- 접속 대기는 15초, 전체 작업은 3분으로 제한한다. 개인키와 known_hosts는 runner의 임시 디렉터리에 제한된 권한으로 저장하고 단계 종료 시 정리한다.
+
 ### 이어서 진행할 순서
 
 1. 배포용 키와 GitHub 접속 정보 등록 여부를 확인하고 SSH 접속을 검증한다.
-2. Dockerfile·Nginx의 SPA 및 API 프록시·API 수신 주소를 구성하고 Compose 기동과 DB 영속성을 확인한다.
-3. GitHub에서 이미지 빌드·GHCR 업로드와 검증된 main 커밋의 OCI 배포를 연결한다. 자동 병합의 GITHUB_TOKEN 이벤트 제약을 고려해 배포 트리거를 설계한다.
+2. [GHCR 이미지 발행](#13-ghcr-이미지-발행)을 실행하고 실제 이미지 빌드·push와 Compose 기동·DB 영속성을 확인한다.
+3. 발행한 이미지와 검증된 main 커밋의 OCI 배포를 연결한다. 자동 병합의 GITHUB_TOKEN 이벤트 제약을 고려해 배포 트리거를 설계한다.
 4. 백업·복원·배포 전 마이그레이션 보호, HTTPS·접근 제한과 배포 후 읽기 전용 Smoke Test를 연결한다.
 5. QA 결과 수집과 포털 조회를 연결한 뒤 AI 보조 분석을 확장한다. 단계별 완료 기준은 [로드맵](ROADMAP.md)을 따른다.
 
 OCI 기본 환경 확인은 사용자 보고이며, 배포용 SSH 키 생성·GitHub 정보 등록·Docker 설치·GHCR 인증·실제 접속 성공은 에이전트가 확인하지 않았다. 실제 실행 조건과 Compose 명령은 [배포 안내](../deploy/README.md)를 따른다.
+
+## 13. GHCR 이미지 발행
+
+- `.github/workflows/ci.yml`의 `publish-images`는 main push 또는 main 수동 실행에서 quality·E2E가 모두 성공한 뒤 실행한다. PR과 main 이외의 수동 실행에서는 건너뛴다. 최초에는 변경을 main에 반영한 뒤 Actions의 `PR CI`를 main으로 수동 실행할 수 있다.
+- Finance 웹·서버와 포털 웹을 matrix로 각각 빌드한다. QEMU와 Buildx로 `linux/amd64`, `linux/arm64`를 함께 발행한다. 각 앱 작업의 제한 시간은 30분이며, 한 앱이 실패해도 나머지 앱 작업은 계속된다. 일부 앱만 발행된 실행은 전체 배포 준비 완료로 취급하지 않는다.
+- 이미지 이름은 `ghcr.io/<owner>/<repository>/<app>:YYYYMMDD-HHmmss-<커밋 SHA 앞 7자리>`이며 owner와 repository는 소문자로 변환한다. 태그의 시각은 `Asia/Seoul` 기준 KST이며, 예시는 `20261117-153025-abc1234`다. quality 작업에서 검사·빌드 성공 후 한 번 생성해 이미지 3개가 같은 태그를 사용한다. 전체 커밋 SHA는 이미지의 revision label에 유지한다.
+- 앱별 Summary에 이미지 주소와 digest를 남긴다. `latest` 태그는 발행하지 않으며 Compose의 이미지 변수에는 성공한 같은 커밋의 이미지 태그 또는 digest를 사용한다.
+- GHCR 로그인은 기본 `GITHUB_TOKEN`을 사용한다. `packages: write`는 발행 작업에만 부여하고 별도 PAT나 SSH Secret을 사용하지 않는다. 저장소·조직 정책에서 패키지 발행을 허용해야 하며, 같은 이름의 패키지가 이미 있으면 해당 저장소의 Actions 쓰기 접근을 확인한다. 공개 저장소라고 이미지가 자동 공개되는 것으로 가정하지 않으며 비공개 이미지의 OCI pull 인증은 후속 작업이다.
+- 자동 병합의 `GITHUB_TOKEN`으로 생성된 main 변경은 push CI를 유발하지 않을 수 있다. 현재는 main 수동 CI로 발행할 수 있으며 자동 병합에서 이미지 발행까지의 무인 연결은 아직 구성하지 않았다.
+- 기존 SSH 확인 워크플로는 독립적으로 유지한다. 이미지 발행은 OCI 접속·컨테이너 기동·운영 DB 변경을 수행하지 않는다. Dockerfile의 target과 실행 전제는 [배포 안내](../deploy/README.md)를 따른다.
+- GHCR 인증과 발행 구성은 [GitHub 공식 안내](https://docs.github.com/en/actions/tutorials/publish-packages/publish-docker-images)를 참고했다. 실제 실행 성공 여부는 [검증 기록](#6-현재-검증-상태)을 따른다.

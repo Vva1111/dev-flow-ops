@@ -15,7 +15,7 @@ flowchart TD
   ART --> REPORT[검사 결과 및 증거 보고서\n앱 / 커밋 / 환경 / 실행 ID / 배포 버전]
   ART -. 선택적 분석 .-> ANALYSIS[AI Quality Agent - Codex CLI\nOCI 또는 검증된 실행 위치]
   GATE -- yes + main --> BUILD[Docker linux/arm64 build]
-  BUILD --> REG[GHCR - SHA tagged images]
+  BUILD --> REG[GHCR - KST timestamp + short SHA tags]
   REG --> DEPLOY[OCI A1 - Docker Compose]
   DEPLOY --> APP[Finance App: Nginx / Node API / SQLite]
   APP --> SMOKE[운영 안전 Smoke Test]
@@ -118,13 +118,19 @@ Finance 화면의 `src/features/transactions`는 API 요청, 조회·변경 상�
 ### PR 자동 병합(`auto-merge.yml`)
 
 - PR CI 완료 이벤트에서 성공한 같은 저장소 PR만 처리한다. 최신 커밋·main 대상·열린 상태·Draft 여부·협업자 관계를 다시 확인한다.
-- PR CI에는 읽기 권한만 부여한다. 쓰기 권한은 기본 브랜치의 병합 워크플로에만 부여하며 checkout·PR 코드·Artifact 실행 없이 GitHub API와 CLI로 병합한다.
+- PR 검증 작업에는 읽기 권한만 부여한다. PR 병합은 기본 브랜치의 병합 워크플로가 담당하며 checkout·PR 코드·Artifact 실행 없이 GitHub API와 CLI로 병합한다. main의 이미지 발행 작업은 별도로 GHCR 패키지 쓰기 권한을 갖는다.
 - 저장소의 main 필수 검사와 자동 병합 허용 설정을 따르며 배포 실행과 구분한다. 설정 및 운영 절차는 [개발 가이드](DEVELOPMENT_GUIDE.md#11-pr-ci와-자동-병합)를 따른다.
 
-### 릴리스 및 배포(`deploy.yml`)
+### 이미지 발행(`ci.yml`)
+
+- main push 또는 main의 수동 CI에서 quality·E2E 작업이 모두 성공하면 앱별 matrix 작업으로 Docker 이미지를 빌드해 GHCR에 발행한다. PR에서는 발행 작업을 실행하지 않는다.
+- 저장소 루트 컨텍스트와 `deploy/Dockerfile`을 사용한다. 웹은 Nginx 정적 배포·API 프록시를, 서버는 빌드된 코드·SQL·운영 의존성을 포함하며 실제 DB와 비밀값은 제외한다.
+- amd64·arm64 이미지는 quality 작업이 한 번 생성한 한국 시간·짧은 커밋 SHA 조합의 태그로 발행하고 digest를 실행 요약에 남긴다. 현재 구성은 OCI SSH 실행과 분리되어 있으며 태그 형식·트리거·인증·자동 병합 제약은 [개발 가이드](DEVELOPMENT_GUIDE.md#13-ghcr-이미지-발행)를 따른다.
+
+### 릴리스 및 배포 목표
 
 - `main`의 검증된 커밋에만 배포 실행.
-- Docker Buildx 등으로 `linux/arm64` 이미지를 빌드하고 GHCR에 commit SHA 태그로 보관.
+- Docker Buildx 등으로 `linux/arm64` 이미지를 빌드하고 GHCR에 커밋을 추적할 수 있는 태그와 digest로 보관.
 - OCI에서 Compose pull/up, 서비스 health/version 확인.
 - 배포 성공 이후 운영 Smoke Test 실행 및 후속 분석 트리거.
 - 재배포/복구 절차, SQLite 영속 볼륨, 백업/복원을 별도 정의한다.

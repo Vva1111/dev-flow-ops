@@ -20,6 +20,8 @@ jobs:
     name: Lint, types, unit tests and build
     runs-on: ubuntu-24.04
     timeout-minutes: 15
+    outputs:
+      image_tag: ${{ steps.image_tag.outputs.tag }}
     steps:
       - uses: actions/checkout@v6
         with:
@@ -40,6 +42,16 @@ jobs:
       - run: pnpm typecheck
       - run: pnpm test
       - run: pnpm build
+      - name: 한국 시간 기준 공통 이미지 태그 생성
+        if: github.ref == 'refs/heads/main'
+        id: image_tag
+        env:
+          COMMIT_SHA: ${{ github.sha }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          timestamp=$(TZ=Asia/Seoul date +'%Y%m%d-%H%M%S')
+          echo "tag=${timestamp}-${COMMIT_SHA:0:7}" >> "$GITHUB_OUTPUT"
 
   e2e:
     name: Finance E2E
@@ -74,3 +86,74 @@ jobs:
             apps/finance-web/test-results/
           if-no-files-found: ignore
           retention-days: 7
+
+  publish-images:
+    name: GHCR 이미지 발행 (${{ matrix.app }})
+    needs: [quality, e2e]
+    if: >-
+      github.ref == 'refs/heads/main' &&
+      (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      packages: write
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - app: finance-web
+            target: web
+          - app: finance-server
+            target: server
+          - app: platform-web
+            target: web
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: 이미지 주소와 Node 버전 설정
+        id: image
+        env:
+          REPOSITORY: ${{ github.repository }}
+          APP: ${{ matrix.app }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          echo "name=ghcr.io/${REPOSITORY,,}/$APP" >> "$GITHUB_OUTPUT"
+          echo "node-version=$(cat .nvmrc)" >> "$GITHUB_OUTPUT"
+      - name: QEMU 설정
+        uses: docker/setup-qemu-action@v4
+      - name: Docker Buildx 설정
+        uses: docker/setup-buildx-action@v4
+      - name: GHCR 로그인
+        uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: 이미지 빌드 및 push
+        id: publish
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          file: deploy/Dockerfile
+          target: ${{ matrix.target }}
+          platforms: linux/amd64,linux/arm64
+          build-args: |
+            APP=${{ matrix.app }}
+            NODE_VERSION=${{ steps.image.outputs.node-version }}
+          push: true
+          tags: ${{ steps.image.outputs.name }}:${{ needs.quality.outputs.image_tag }}
+          labels: |
+            org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
+            org.opencontainers.image.revision=${{ github.sha }}
+      - name: 발행 결과 기록
+        env:
+          IMAGE: ${{ steps.image.outputs.name }}
+          IMAGE_TAG: ${{ needs.quality.outputs.image_tag }}
+          DIGEST: ${{ steps.publish.outputs.digest }}
+        shell: bash
+        run: |
+          printf '이미지: `%s:%s`\n\nDigest: `%s`\n' \
+            "$IMAGE" "$IMAGE_TAG" "$DIGEST" >> "$GITHUB_STEP_SUMMARY"

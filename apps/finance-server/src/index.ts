@@ -4,9 +4,10 @@ import { openDatabase } from './db/client.ts'
 
 const database = openDatabase()
 const app = createApp(database.db)
+const hostname = process.env.FINANCE_HOST ?? '127.0.0.1'
 
-const server = serve({ fetch: app.fetch, hostname: '127.0.0.1', port: 3001 }, (info) => {
-  console.log(`Finance 서버 실행: http://127.0.0.1:${info.port}`)
+const server = serve({ fetch: app.fetch, hostname, port: 3001 }, (info) => {
+  console.log(`Finance 서버 실행: http://${hostname}:${info.port}`)
 })
 
 server.on('error', (error) => {
