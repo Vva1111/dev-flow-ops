@@ -125,7 +125,12 @@ Finance 화면의 `src/features/transactions`는 API 요청, 조회·변경 상�
 
 - main push 또는 main의 수동 CI에서 quality·E2E 작업이 모두 성공하면 앱별 matrix 작업으로 Docker 이미지를 빌드해 GHCR에 발행한다. PR에서는 발행 작업을 실행하지 않는다.
 - 저장소 루트 컨텍스트와 `deploy/Dockerfile`을 사용한다. 웹은 Nginx 정적 배포·API 프록시를, 서버는 빌드된 코드·SQL·운영 의존성을 포함하며 실제 DB와 비밀값은 제외한다.
-- amd64·arm64 이미지는 quality 작업이 한 번 생성한 한국 시간·짧은 커밋 SHA 조합의 태그로 발행하고 digest를 실행 요약에 남긴다. 현재 구성은 OCI SSH 실행과 분리되어 있으며 태그 형식·트리거·인증·자동 병합 제약은 [개발 가이드](DEVELOPMENT_GUIDE.md#13-ghcr-이미지-발행)를 따른다.
+- amd64·arm64 이미지는 quality 작업이 한 번 생성한 한국 시간·짧은 커밋 SHA 조합의 태그로 발행하고 digest를 실행 요약에 남긴다. 발행 성공 후 OCI SSH 확인을 별도 작업으로 연결하며 태그 형식·트리거·인증·자동 병합 제약은 [개발 가이드](DEVELOPMENT_GUIDE.md#13-ghcr-이미지-발행)를 따른다.
+
+### OCI 접속 및 제어 확인(`oci-ssh-check.yml`)
+
+- main의 이미지 발행이 모두 성공하면 CI가 재사용 워크플로를 호출한다. main의 수동 접속 확인도 같은 명령을 사용한다. PR에서는 호출하지 않으며 SSH 단계는 저장소 코드를 checkout하지 않는다.
+- SSH 호스트 키 검증과 원격 임시 파일 제어를 확인한다. 서비스·컨테이너·DB 변경과 배포는 별도 책임이며, 접속 정보와 실행 절차는 [개발 가이드](DEVELOPMENT_GUIDE.md#12-oci-ssh-배포-준비)를 따른다.
 
 ### 릴리스 및 배포 목표
 

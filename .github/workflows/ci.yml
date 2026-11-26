@@ -157,3 +157,15 @@ jobs:
         run: |
           printf '이미지: `%s:%s`\n\nDigest: `%s`\n' \
             "$IMAGE" "$IMAGE_TAG" "$DIGEST" >> "$GITHUB_STEP_SUMMARY"
+
+  oci-ssh-check:
+    name: OCI 접속 및 제어 확인
+    needs: [publish-images]
+    if: >-
+      github.ref == 'refs/heads/main' &&
+      (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+    permissions: {}
+    uses: ./.github/workflows/oci-ssh-check.yml
+    secrets:
+      OCI_SSH_PRIVATE_KEY: ${{ secrets.OCI_SSH_PRIVATE_KEY }}
+      OCI_SSH_KNOWN_HOSTS: ${{ secrets.OCI_SSH_KNOWN_HOSTS }}

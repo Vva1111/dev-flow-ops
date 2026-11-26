@@ -303,6 +303,13 @@ Finance 브라우저 검증의 설치·실행과 격리 방식은 [Finance E2E �
 - `pnpm lint:docs`는 Markdown 14개 파일 검사를 통과했고 `git diff --check`도 통과했다. 문서 검사는 앞서 승인된 권한 확장으로 실행했다.
 - `python3`의 PyYAML로 CI YAML을 읽고 run 블록 13개를 `bash -n`으로 확인해 구문 검사를 통과했다. 실제 Actions의 공통 output 전달과 GHCR 태그 발행은 검증하지 않았다. 앱 테스트·빌드는 실행하지 않았다.
 
+### 2026-11-19 CI의 OCI 접속 및 제어 확인 연결
+
+- 사용자가 기존 수동 SSH 확인의 `ubuntu`, `Linux 5.15.0-1045-oracle x86_64`, `OCI SSH OK` 로그를 제공했다. 이는 사용자 보고이며 에이전트의 직접 접속 검증 결과가 아니다.
+- `python3`의 PyYAML로 변경한 워크플로 YAML 2개를 읽고 run 블록 15개를 `bash -n`으로 검사해 구문 검사를 통과했다. `git diff --check`도 통과했다. GitHub Actions의 전체 스키마·표현식을 검증한 결과는 아니다.
+- `pnpm lint:docs`는 최초 샌드박스의 Git 하위 프로세스 실행 제한으로 실패했고 권한 확장 후 Markdown 14개 파일 검사를 통과했다.
+- 새 CI 연결의 GitHub 실행·원격 임시 파일 제어·실패 전달은 검증하지 않았다. 앱 테스트·빌드·E2E는 사용자 작업 규칙에 따라 실행하지 않았다.
+
 ## 7. 화면 다국어 작업
 
 - Finance와 포털은 각각 `src/i18n/index.ts`에서 i18next를 초기화하고 `src/main.tsx`에서 화면 렌더링 전에 불러온다. 번역 JSON은 앱별 `src/i18n/locales/ko.json`, `en.json`에서 관리하며 네트워크 요청 없이 번들에 포함한다.
@@ -399,7 +406,7 @@ pnpm --filter @devflowops/finance-web test
 
 ## 12. OCI SSH 배포 준비
 
-OCI는 GHCR 이미지를 받아 Compose로 실행하는 배포 대상으로 준비한다. 현재 배포 워크플로는 없으며 별도의 수동 SSH 접속 확인 워크플로만 구성했다. OCI에 self-hosted runner를 등록하거나 PR CI 실행 위치를 바꾸지 않았다.
+OCI는 GHCR 이미지를 받아 Compose로 실행하는 배포 대상으로 준비한다. 현재 실제 배포 워크플로는 없으며 main 이미지 발행 후 SSH 접속·원격 제어 확인을 연결했다. OCI에 self-hosted runner를 등록하거나 PR CI 실행 위치를 바꾸지 않았다.
 
 ### 접속 정보 등록
 
@@ -411,9 +418,11 @@ OCI는 GHCR 이미지를 받아 Compose로 실행하는 배포 대상으로 준�
 
 ### SSH 접속 확인 실행
 
-- `.github/workflows/oci-ssh-check.yml`을 main에 반영한 뒤 GitHub Actions에서 `OCI SSH Check` → `Run workflow` → main을 선택해 실행한다. main 이외의 ref에서는 작업을 건너뛴다. PR이나 push로 자동 실행하지 않는다.
+- main push 또는 main의 수동 CI에서 quality·E2E와 이미지 3개 발행이 모두 성공하면 `ci.yml`의 `oci-ssh-check`가 `.github/workflows/oci-ssh-check.yml`을 호출한다. 앞선 작업이 실패하면 접속하지 않고, SSH·원격 제어 실패는 CI 실패로 반영한다. PR과 main 이외의 ref에서는 접속하지 않는다.
+- 접속만 별도 확인하려면 GitHub Actions에서 `OCI SSH Check` → `Run workflow` → main을 선택한다. 수동 실행과 CI 호출은 같은 접속·제어 명령을 사용한다.
 - 위 Variables 3개와 Secrets 2개를 모두 등록해야 한다. 개인키는 암호 입력 없이 사용할 수 있어야 하며, known_hosts의 주소·포트는 실제 접속 대상과 일치해야 한다.
-- GitHub 호스팅 Ubuntu runner에서 호스트 키 검증을 필수로 적용하고 SSH로 `whoami`, `uname -srm`, 성공 문구 출력을 실행한다. 로그의 `OCI SSH OK`와 작업 성공 여부를 확인한다. 배포나 DB 변경 명령은 실행하지 않는다.
+- GitHub 호스팅 Ubuntu runner에서 호스트 키 검증을 필수로 적용하고 SSH로 `whoami`, `uname -srm`을 실행한다. 원격 Bash에서 `/tmp/devflowops-ssh-check.` 접두사의 임시 파일을 생성하고 고정 문구를 기록·재조회해 일치 여부를 검사한 뒤 삭제·삭제 여부를 확인한다. 실패 시에도 종료 처리로 임시 파일 정리를 시도한다. 배포·서비스·DB 변경 명령은 실행하지 않는다.
+- 로그의 `OCI SSH OK`, `OCI REMOTE CONTROL OK`와 작업 성공 여부를 확인한다. 성공하면 실행 Summary에도 결과를 남긴다. 기존 Variables 3개와 Secrets 2개를 그대로 사용하며 CI 호출에는 SSH Secrets 2개만 명시적으로 전달한다.
 - 접속 대기는 15초, 전체 작업은 3분으로 제한한다. 개인키와 known_hosts는 runner의 임시 디렉터리에 제한된 권한으로 저장하고 단계 종료 시 정리한다.
 
 ### 이어서 진행할 순서
@@ -424,7 +433,7 @@ OCI는 GHCR 이미지를 받아 Compose로 실행하는 배포 대상으로 준�
 4. 백업·복원·배포 전 마이그레이션 보호, HTTPS·접근 제한과 배포 후 읽기 전용 Smoke Test를 연결한다.
 5. QA 결과 수집과 포털 조회를 연결한 뒤 AI 보조 분석을 확장한다. 단계별 완료 기준은 [로드맵](ROADMAP.md)을 따른다.
 
-OCI 기본 환경 확인은 사용자 보고이며, 배포용 SSH 키 생성·GitHub 정보 등록·Docker 설치·GHCR 인증·실제 접속 성공은 에이전트가 확인하지 않았다. 실제 실행 조건과 Compose 명령은 [배포 안내](../deploy/README.md)를 따른다.
+OCI 기본 환경과 기존 수동 SSH 접속 성공은 사용자 보고다. 에이전트가 GitHub 설정·실제 접속을 직접 확인하지 않았으며 Docker 설치·GHCR 인증·새 CI 연결의 실행 성공도 별도 확인이 필요하다. 실제 실행 조건과 Compose 명령은 [배포 안내](../deploy/README.md)를 따른다.
 
 ## 13. GHCR 이미지 발행
 
@@ -434,5 +443,5 @@ OCI 기본 환경 확인은 사용자 보고이며, 배포용 SSH 키 생성·Gi
 - 앱별 Summary에 이미지 주소와 digest를 남긴다. `latest` 태그는 발행하지 않으며 Compose의 이미지 변수에는 성공한 같은 커밋의 이미지 태그 또는 digest를 사용한다.
 - GHCR 로그인은 기본 `GITHUB_TOKEN`을 사용한다. `packages: write`는 발행 작업에만 부여하고 별도 PAT나 SSH Secret을 사용하지 않는다. 저장소·조직 정책에서 패키지 발행을 허용해야 하며, 같은 이름의 패키지가 이미 있으면 해당 저장소의 Actions 쓰기 접근을 확인한다. 공개 저장소라고 이미지가 자동 공개되는 것으로 가정하지 않으며 비공개 이미지의 OCI pull 인증은 후속 작업이다.
 - 자동 병합의 `GITHUB_TOKEN`으로 생성된 main 변경은 push CI를 유발하지 않을 수 있다. 현재는 main 수동 CI로 발행할 수 있으며 자동 병합에서 이미지 발행까지의 무인 연결은 아직 구성하지 않았다.
-- 기존 SSH 확인 워크플로는 독립적으로 유지한다. 이미지 발행은 OCI 접속·컨테이너 기동·운영 DB 변경을 수행하지 않는다. Dockerfile의 target과 실행 전제는 [배포 안내](../deploy/README.md)를 따른다.
+- 이미지 발행 자체는 OCI에 접속하지 않으며, 모두 성공한 뒤 별도 작업으로 [SSH 접속 및 제어 확인](#12-oci-ssh-배포-준비)을 실행한다. 컨테이너 기동·운영 DB 변경은 수행하지 않는다. Dockerfile의 target과 실행 전제는 [배포 안내](../deploy/README.md)를 따른다.
 - GHCR 인증과 발행 구성은 [GitHub 공식 안내](https://docs.github.com/en/actions/tutorials/publish-packages/publish-docker-images)를 참고했다. 실제 실행 성공 여부는 [검증 기록](#6-현재-검증-상태)을 따른다.

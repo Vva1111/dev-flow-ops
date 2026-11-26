@@ -2,17 +2,23 @@ name: OCI SSH Check
 
 on:
   workflow_dispatch:
+  workflow_call:
+    secrets:
+      OCI_SSH_PRIVATE_KEY:
+        required: true
+      OCI_SSH_KNOWN_HOSTS:
+        required: true
 
 permissions: {}
 
 jobs:
   ssh-check:
-    name: OCI SSH 접속 확인
+    name: OCI SSH 접속 및 원격 제어 확인
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
     timeout-minutes: 3
     steps:
-      - name: 서버 호스트 키 검증 및 SSH 접속
+      - name: 서버 호스트 키 검증 및 원격 파일 제어
         shell: bash
         env:
           OCI_HOST: ${{ vars.OCI_HOST }}
@@ -48,4 +54,22 @@ jobs:
             -o ServerAliveCountMax=2 \
             -l "$OCI_USER" \
             "$OCI_HOST" \
-            'set -eu; whoami; uname -srm; printf "OCI SSH OK\n"'
+            'bash -se' <<'REMOTE'
+          set -euo pipefail
+          whoami
+          uname -srm
+          printf 'OCI SSH OK\n'
+
+          umask 077
+          check_file=$(mktemp /tmp/devflowops-ssh-check.XXXXXXXXXX)
+          trap 'rm -f -- "$check_file"' EXIT
+          printf 'devflowops-remote-control\n' > "$check_file"
+          test "$(cat "$check_file")" = 'devflowops-remote-control'
+          rm -- "$check_file"
+          test ! -e "$check_file"
+          trap - EXIT
+          printf 'OCI REMOTE CONTROL OK\n'
+          REMOTE
+      - name: 확인 결과 기록
+        run: |
+          printf 'OCI SSH 접속과 임시 파일 생성·읽기·삭제 확인 성공\n' >> "$GITHUB_STEP_SUMMARY"
