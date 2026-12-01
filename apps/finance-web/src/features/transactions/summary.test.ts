@@ -11,6 +11,11 @@ describe('월별 집계', () => {
     expect(summarizeMonth([], '2026-01')).toEqual({ income: 0n, expense: 0n, categoryTotals: new Map() })
   })
 
+  it('수입만 있는 월은 지출과 소비 카테고리가 비어 있다', () => {
+    const result = summarizeMonth([transaction({ type: 'income', amount: 1000 })], '2026-01')
+    expect(result).toEqual({ income: 1000n, expense: 0n, categoryTotals: new Map() })
+  })
+
   it('연말과 다음 월을 제외하고 해당 월의 첫날과 마지막 날을 포함한다', () => {
     const result = summarizeMonth([
       transaction({ date: '2025-12-31', amount: 999 }),
