@@ -1,9 +1,9 @@
 name: devflowops
 
-# 이미지 주소는 GHCR 발행 결과로 지정한다. 실제 기동과 자동 배포는 후속 작업이다.
+# 공통 이미지 태그는 .env의 IMAGE_TAG로 지정한다.
 services:
   finance-web:
-    image: ${FINANCE_WEB_IMAGE:?Finance 웹 이미지의 커밋 태그 또는 digest를 지정하세요}
+    image: ghcr.io/vva1111/dev-flow-ops/finance-web:${IMAGE_TAG:?공통 이미지 태그를 지정하세요}
     restart: unless-stopped
     ports:
       - "127.0.0.1:8080:80"
@@ -13,7 +13,7 @@ services:
       - finance
 
   finance-server:
-    image: ${FINANCE_SERVER_IMAGE:?Finance 서버 이미지의 커밋 태그 또는 digest를 지정하세요}
+    image: ghcr.io/vva1111/dev-flow-ops/finance-server:${IMAGE_TAG:?공통 이미지 태그를 지정하세요}
     restart: unless-stopped
     environment:
       NODE_ENV: production
@@ -26,7 +26,7 @@ services:
       - finance
 
   platform-web:
-    image: ${PLATFORM_WEB_IMAGE:?포털 웹 이미지의 커밋 태그 또는 digest를 지정하세요}
+    image: ghcr.io/vva1111/dev-flow-ops/platform-web:${IMAGE_TAG:?공통 이미지 태그를 지정하세요}
     restart: unless-stopped
     ports:
       - "127.0.0.1:8081:80"
@@ -35,7 +35,13 @@ services:
 
 networks:
   finance:
+    external: true
+    name: dev-flow-ops
   platform:
+    external: true
+    name: dev-flow-ops
 
 volumes:
   finance-data:
+    external: true
+    name: devflowops-finance-data

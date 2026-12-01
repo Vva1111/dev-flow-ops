@@ -93,15 +93,15 @@ Finance 브라우저 검증의 설치·실행과 격리 방식은 [Finance E2E �
 
 ### 2026-11-10 Finance API·화면 연결 검증
 
-| 실행한 명령 | 결과 |
-|---|---|
-| `pnpm --filter @devflowops/finance-server lint` | 통과 |
-| `pnpm --filter @devflowops/finance-web lint` | 통과 |
-| `pnpm --filter @devflowops/finance-server typecheck` | 통과 |
-| `pnpm --filter @devflowops/finance-web exec tsc -p tsconfig.app.json --noEmit` | API 연결 화면과 프론트엔드 소스 타입 검사 통과 |
-| `pnpm --filter @devflowops/finance-web exec tsc -p tsconfig.node.json --noEmit` | Vite 설정의 타입 검사 통과 |
-| `pnpm lint:docs` | 프로젝트 Markdown 13개 파일 언어 검사 통과 |
-| `git diff --check` | 변경 내용의 공백 오류 없음 |
+| 실행한 명령                                                                     | 결과                                           |
+| ------------------------------------------------------------------------------- | ---------------------------------------------- |
+| `pnpm --filter @devflowops/finance-server lint`                                 | 통과                                           |
+| `pnpm --filter @devflowops/finance-web lint`                                    | 통과                                           |
+| `pnpm --filter @devflowops/finance-server typecheck`                            | 통과                                           |
+| `pnpm --filter @devflowops/finance-web exec tsc -p tsconfig.app.json --noEmit`  | API 연결 화면과 프론트엔드 소스 타입 검사 통과 |
+| `pnpm --filter @devflowops/finance-web exec tsc -p tsconfig.node.json --noEmit` | Vite 설정의 타입 검사 통과                     |
+| `pnpm lint:docs`                                                                | 프로젝트 Markdown 13개 파일 언어 검사 통과     |
+| `git diff --check`                                                              | 변경 내용의 공백 오류 없음                     |
 
 - Finance 화면과 서버의 동시 실행, 서버 직접 요청과 Vite 프록시를 통한 `/api/health` 응답을 확인했다.
 - 운영·기본 DB 대신 `/tmp`의 임시 SQLite 파일을 지정해 API 요청을 확인했다. 빈 목록 200, 등록 201, 수정·단건 조회 200, 삭제 204와 삭제 후 조회 404를 확인했다.
@@ -203,6 +203,7 @@ Finance 브라우저 검증의 설치·실행과 격리 방식은 [Finance E2E �
 - Finance의 App·거래 Hook·패널·폼·API 클라이언트, 두 앱의 다국어 초기화, 포털 앱 선택·자동 발견과 Playwright 시나리오를 읽고 학습 설명을 대조했다. 초기 샘플 기준 설명과 API·테스트 도입 전제로 남아 있던 연습 순서를 수정했다.
 - `pnpm lint:docs`와 `git diff --check` 통과. 문서의 상대 파일 링크 대상도 확인했다.
 - 앱 코드와 구현 상태는 변경하지 않았다. 애플리케이션 테스트·빌드와 브라우저 확인은 실행하지 않았으며 학습 예제를 별도로 실행하지 않았다.
+
 ### 2026-11-14 개발 도구와 의존성 준비 확인
 
 - `nvm install 24.22.2`와 `npm install --global pnpm@10.34.6`으로 고정 버전을 설치했다. 기존 pnpm 경로가 먼저 선택되어 현재 Node의 전역 도구 경로를 우선한 뒤 버전을 확인했다.
@@ -309,6 +310,53 @@ Finance 브라우저 검증의 설치·실행과 격리 방식은 [Finance E2E �
 - `python3`의 PyYAML로 변경한 워크플로 YAML 2개를 읽고 run 블록 15개를 `bash -n`으로 검사해 구문 검사를 통과했다. `git diff --check`도 통과했다. GitHub Actions의 전체 스키마·표현식을 검증한 결과는 아니다.
 - `pnpm lint:docs`는 최초 샌드박스의 Git 하위 프로세스 실행 제한으로 실패했고 권한 확장 후 Markdown 14개 파일 검사를 통과했다.
 - 새 CI 연결의 GitHub 실행·원격 임시 파일 제어·실패 전달은 검증하지 않았다. 앱 테스트·빌드·E2E는 사용자 작업 규칙에 따라 실행하지 않았다.
+
+### 2026-12-01 main CI와 GHCR 이미지 확인
+
+- `curl`로 공개 GitHub Actions API의 main 실행 목록과 작업 결과를 조회했다. 최신 [PR CI 실행](https://github.com/Vva1111/dev-flow-ops/actions/runs/45771618368)은 2026-11-26 한국 시간 15:55에 시작했으며 커밋은 `b180957e0012db8afdde671f6f240ecbd467f84c`다. 품질 검사, Finance E2E, 앱 3개의 이미지 발행, OCI SSH 접속과 원격 임시 파일 제어 작업이 모두 success였다. 기존 실행 결과 조회이며 이번에 CI나 SSH를 재실행하지 않았다.
+- Python 표준 라이브러리로 GHCR의 익명 읽기 토큰을 받아 태그 목록과 OCI image index를 조회했다. `ghcr.io/vva1111/dev-flow-ops/` 아래 `finance-web`, `finance-server`, `platform-web` 모두 공통 태그 `20261126-155620-b180957`이 존재하며 각각 `linux/amd64`, `linux/arm64` manifest를 포함했다.
+- `finance-web` image index digest는 `sha256:574209ad666653eb7c8a251f65a158f8fa8d8330aba6446e5b7e0934dc525ab3`다.
+- `finance-server` image index digest는 `sha256:ac734a64f52953625a30a5ffca29adf8f16b6459cf7c2fe536e947c51b0dab14`다.
+- `platform-web` image index digest는 `sha256:98f65dd7cd8a37e6ad2afe550592510285658890354eecd80cc5e5255985a454`다.
+- OCI의 현재 Docker·Compose 설치, 이미지 pull, 컨테이너 기동, 볼륨 권한, 실제 아키텍처별 실행과 배포 후 QA는 확인하지 않았다. 앱 테스트·빌드는 재실행하지 않았으며 앱 구현과 배포 설정은 변경하지 않았다.
+- `pnpm lint:docs`는 샌드박스의 Git 하위 프로세스 제한으로 최초 실패한 뒤 권한 확장으로 Markdown 14개 파일 검사를 통과했다. `git diff --check`도 통과했다.
+
+### 2026-12-01 Finance DB 외부 볼륨 설정
+
+- Compose의 Finance DB 볼륨을 사전 생성한 외부 named volume으로 변경하고 배포 안내·결정 기록·아키텍처·개발 진행 현황에 반영했다. 기존 볼륨의 데이터는 자동 이전되지 않으므로 준비 절차에 기존 연결 확인을 포함했다.
+- `pnpm lint:docs`는 권한 확장으로 Markdown 14개 파일 검사를 통과했고 `git diff --check`도 통과했다.
+- `command -v docker`에서 실행 파일을 찾지 못해 `docker compose config`는 실행하지 못했다. OCI 볼륨 생성·쓰기 권한·데이터 이전·컨테이너 기동은 검증하지 않았다. 앱 테스트·빌드는 실행하지 않았다.
+
+### 2026-12-01 Compose 이미지 직접 지정
+
+- 사용자의 요청으로 `deploy/compose.yaml`의 서비스 3개에 앞서 GHCR에서 확인한 이미지 주소와 공통 태그 `20261126-155620-b180957`을 직접 지정했다. 배포 안내의 이미지 환경변수 절차도 갱신했다.
+- `pnpm lint:docs`와 `git diff --check`로 문서 언어와 공백 오류를 검사한다. 이번 변경에서 앱 테스트·빌드는 실행하지 않는다. 로컬에 Docker가 없어 Compose 실행과 OCI 컨테이너 기동은 검증하지 못했다.
+
+### 2026-12-01 Compose 공통 이미지 태그 분리
+
+- Compose의 이미지 이름을 유지하고 공통 태그를 필수 `IMAGE_TAG` 환경변수로 분리했다. `deploy/.env.example`과 서버·저장소 실행 절차를 추가하고 결정 기록·개발 진행 현황을 갱신했다. 자동 배포와 서버 파일 변경은 수행하지 않았다.
+- `pnpm lint:docs`는 권한 확장으로 Markdown 14개 파일 검사를 통과했고 `git diff --check`도 통과했다.
+- 앱 테스트·빌드는 실행하지 않았다. 로컬에 Docker가 없어 Compose의 실제 보간·기동과 OCI 배포는 검증하지 못했다.
+
+### 2026-12-01 CI 이미지 태그의 OCI 전달 구성
+
+- CI가 생성한 공통 태그를 이미지 3개 발행 성공 후 재사용 SSH 워크플로에 전달하고 서버의 배포 환경 파일을 갱신하도록 구성했다. 수동 접속 확인은 환경 파일을 변경하지 않으며 이미지 pull·컨테이너 교체는 포함하지 않았다.
+- Python PyYAML로 워크플로 YAML 2개를 읽고 `bash -n`으로 run 블록 15개의 구문 검사를 통과했다. `git diff --check`도 통과했다. 전체 Actions 스키마와 표현식 동작을 검증한 결과는 아니다.
+- `pnpm lint:docs`는 권한 확장으로 Markdown 14개 파일 검사를 통과했다.
+- 실제 GitHub CI·OCI 환경 파일 갱신·SSH 실패 전달은 실행하지 않았다. 앱 테스트·빌드도 실행하지 않았다.
+
+### 2026-12-01 OCI 이미지 pull과 컨테이너 교체 구성
+
+- 공통 태그 전달에 Compose 구성 확인·이미지 pull·컨테이너 교체·실행 상태 대기를 연결했다. 원격 배포 경로를 안내에 맞춰 `~/frontend-project/devflowops`로 통일하고 파일 잠금을 추가했다. Compose 네트워크의 잘못된 문자열 선언은 앱별 name 매핑으로 수정했다.
+- Python PyYAML로 워크플로·Compose YAML 3개를 읽고 `bash -n`으로 run 블록 15개의 구문 검사를 통과했다. `git diff --check`도 통과했다. Actions 전체 스키마와 실제 Compose 동작을 검증한 결과는 아니다.
+- `pnpm lint:docs`는 권한 확장으로 Markdown 14개 파일 검사를 통과했다.
+- `command -v docker`에서 실행 파일을 찾지 못해 Compose 보간·pull·기동은 실행하지 못했다. 실제 GitHub CI·OCI 배포·실패 복구·HTTP와 DB 준비 상태는 미검증이다. 앱 테스트·빌드는 실행하지 않았다.
+
+### 2026-12-01 서버의 기존 외부 네트워크 참조로 수정
+
+- 사용자가 서버에 기존 네트워크를 준비했다고 정정했다. 임의로 분리했던 네트워크 이름을 수정해 Compose의 두 네트워크 키가 모두 외부 `dev-flow-ops`를 참조하도록 했다. 서버 네트워크를 변경하거나 생성하지 않았다.
+- `pnpm lint:docs`는 권한 확장으로 Markdown 14개 파일 검사를 통과했고 `git diff --check`도 통과했다.
+- 실제 Compose·서버 연결은 실행하지 않았고 앱 테스트·빌드도 실행하지 않았다.
 
 ## 7. 화면 다국어 작업
 
@@ -421,9 +469,9 @@ OCI는 GHCR 이미지를 받아 Compose로 실행하는 배포 대상으로 준�
 - main push 또는 main의 수동 CI에서 quality·E2E와 이미지 3개 발행이 모두 성공하면 `ci.yml`의 `oci-ssh-check`가 `.github/workflows/oci-ssh-check.yml`을 호출한다. 앞선 작업이 실패하면 접속하지 않고, SSH·원격 제어 실패는 CI 실패로 반영한다. PR과 main 이외의 ref에서는 접속하지 않는다.
 - 접속만 별도 확인하려면 GitHub Actions에서 `OCI SSH Check` → `Run workflow` → main을 선택한다. 수동 실행과 CI 호출은 같은 접속·제어 명령을 사용한다.
 - 위 Variables 3개와 Secrets 2개를 모두 등록해야 한다. 개인키는 암호 입력 없이 사용할 수 있어야 하며, known_hosts의 주소·포트는 실제 접속 대상과 일치해야 한다.
-- GitHub 호스팅 Ubuntu runner에서 호스트 키 검증을 필수로 적용하고 SSH로 `whoami`, `uname -srm`을 실행한다. 원격 Bash에서 `/tmp/devflowops-ssh-check.` 접두사의 임시 파일을 생성하고 고정 문구를 기록·재조회해 일치 여부를 검사한 뒤 삭제·삭제 여부를 확인한다. 실패 시에도 종료 처리로 임시 파일 정리를 시도한다. 배포·서비스·DB 변경 명령은 실행하지 않는다.
-- 로그의 `OCI SSH OK`, `OCI REMOTE CONTROL OK`와 작업 성공 여부를 확인한다. 성공하면 실행 Summary에도 결과를 남긴다. 기존 Variables 3개와 Secrets 2개를 그대로 사용하며 CI 호출에는 SSH Secrets 2개만 명시적으로 전달한다.
-- 접속 대기는 15초, 전체 작업은 3분으로 제한한다. 개인키와 known_hosts는 runner의 임시 디렉터리에 제한된 권한으로 저장하고 단계 종료 시 정리한다.
+- GitHub 호스팅 Ubuntu runner에서 호스트 키 검증을 필수로 적용하고 SSH로 `whoami`, `uname -srm`을 실행한다. 원격 Bash에서 `/tmp/devflowops-ssh-check.` 접두사의 임시 파일을 생성하고 고정 문구를 기록·재조회해 일치 여부를 검사한 뒤 삭제·삭제 여부를 확인한다. 실패 시에도 종료 처리로 임시 파일 정리를 시도한다. CI 호출에 태그가 있으면 아래 이미지 배포 절차도 실행한다.
+- 로그의 `OCI SSH OK`, `OCI REMOTE CONTROL OK`와 작업 성공 여부를 확인한다. 성공하면 실행 Summary에도 결과를 남긴다. 기존 Variables 3개와 Secrets 2개를 그대로 사용하며 CI 호출에는 SSH Secrets 2개와 공통 이미지 태그 입력을 명시적으로 전달한다.
+- 접속 대기는 15초, 전체 작업은 15분으로 제한한다. 개인키와 known_hosts는 runner의 임시 디렉터리에 제한된 권한으로 저장하고 단계 종료 시 정리한다.
 
 ### 이어서 진행할 순서
 
@@ -437,11 +485,14 @@ OCI 기본 환경과 기존 수동 SSH 접속 성공은 사용자 보고다. 에
 
 ## 13. GHCR 이미지 발행
 
+- 이미지 발행 후 `quality.outputs.image_tag`를 재사용 SSH 워크플로의 `image_tag` 입력으로 전달한다. 태그 형식을 검사하고 OCI 접속 계정의 `~/frontend-project/devflowops`에서 기존 Compose 파일·Docker Compose·외부 볼륨을 확인한다. 이 폴더는 미리 준비해야 한다. 배포 파일 잠금을 최대 120초 기다려 획득한 뒤 임시 환경 파일에 `IMAGE_TAG`를 반영한다. 다른 설정은 유지하며 심볼릭 링크나 일반 파일이 아닌 환경 파일은 거부한다.
+- `OCI SSH Check`의 단독 수동 실행은 태그를 전달하지 않아 환경 파일을 변경하지 않는다. 배포에는 기존 OCI Variables·Secrets를 사용한다. 임시 환경 파일과 이번 CI 태그로 `config --quiet`·`pull`이 모두 성공한 뒤 환경 파일을 권한 600으로 교체하고 `up -d --wait --wait-timeout 120`·`ps`를 실행한다. Compose 파일 복사·볼륨 생성과 삭제·자동 롤백은 수행하지 않는다. 실패는 CI에 반영하며 전달한 태그와 완료 여부를 Summary에 남긴다.
+- 현재 서비스에 healthcheck가 없어 `--wait` 성공은 컨테이너의 실행 상태 확인에 한정한다. HTTP·DB 준비 완료와 배포 후 QA를 증명하지 않으며 후속 Smoke Test가 필요하다. 서버 시작 시 기존 SQL 마이그레이션이 실행될 수 있고 배포 전 백업·마이그레이션 보호는 아직 미구현이다. pull 실패 시 기존 환경 파일과 컨테이너를 유지하지만 교체 도중 실패하면 일부 서비스가 바뀔 수 있으며 자동 복구하지 않는다. 환경 파일의 태그만으로 실제 실행 버전을 판정하지 않는다. 대기 동작은 [Docker Compose up](https://docs.docker.com/reference/cli/docker/compose/up/)을 따른다.
 - `.github/workflows/ci.yml`의 `publish-images`는 main push 또는 main 수동 실행에서 quality·E2E가 모두 성공한 뒤 실행한다. PR과 main 이외의 수동 실행에서는 건너뛴다. 최초에는 변경을 main에 반영한 뒤 Actions의 `PR CI`를 main으로 수동 실행할 수 있다.
 - Finance 웹·서버와 포털 웹을 matrix로 각각 빌드한다. QEMU와 Buildx로 `linux/amd64`, `linux/arm64`를 함께 발행한다. 각 앱 작업의 제한 시간은 30분이며, 한 앱이 실패해도 나머지 앱 작업은 계속된다. 일부 앱만 발행된 실행은 전체 배포 준비 완료로 취급하지 않는다.
 - 이미지 이름은 `ghcr.io/<owner>/<repository>/<app>:YYYYMMDD-HHmmss-<커밋 SHA 앞 7자리>`이며 owner와 repository는 소문자로 변환한다. 태그의 시각은 `Asia/Seoul` 기준 KST이며, 예시는 `20261117-153025-abc1234`다. quality 작업에서 검사·빌드 성공 후 한 번 생성해 이미지 3개가 같은 태그를 사용한다. 전체 커밋 SHA는 이미지의 revision label에 유지한다.
-- 앱별 Summary에 이미지 주소와 digest를 남긴다. `latest` 태그는 발행하지 않으며 Compose의 이미지 변수에는 성공한 같은 커밋의 이미지 태그 또는 digest를 사용한다.
+- 앱별 Summary에 이미지 주소와 digest를 남긴다. `latest` 태그는 발행하지 않으며 Compose의 IMAGE_TAG에는 성공한 같은 커밋의 공통 이미지 태그를 사용한다.
 - GHCR 로그인은 기본 `GITHUB_TOKEN`을 사용한다. `packages: write`는 발행 작업에만 부여하고 별도 PAT나 SSH Secret을 사용하지 않는다. 저장소·조직 정책에서 패키지 발행을 허용해야 하며, 같은 이름의 패키지가 이미 있으면 해당 저장소의 Actions 쓰기 접근을 확인한다. 공개 저장소라고 이미지가 자동 공개되는 것으로 가정하지 않으며 비공개 이미지의 OCI pull 인증은 후속 작업이다.
 - 자동 병합의 `GITHUB_TOKEN`으로 생성된 main 변경은 push CI를 유발하지 않을 수 있다. 현재는 main 수동 CI로 발행할 수 있으며 자동 병합에서 이미지 발행까지의 무인 연결은 아직 구성하지 않았다.
-- 이미지 발행 자체는 OCI에 접속하지 않으며, 모두 성공한 뒤 별도 작업으로 [SSH 접속 및 제어 확인](#12-oci-ssh-배포-준비)을 실행한다. 컨테이너 기동·운영 DB 변경은 수행하지 않는다. Dockerfile의 target과 실행 전제는 [배포 안내](../deploy/README.md)를 따른다.
+- 이미지 발행 자체는 OCI에 접속하지 않으며, 모두 성공한 뒤 별도 작업으로 [SSH 접속 및 제어 확인](#12-oci-ssh-배포-준비)과 공통 이미지 태그 전달·이미지 pull·컨테이너 교체를 실행한다. Dockerfile의 target과 실행 전제는 [배포 안내](../deploy/README.md)를 따른다.
 - GHCR 인증과 발행 구성은 [GitHub 공식 안내](https://docs.github.com/en/actions/tutorials/publish-packages/publish-docker-images)를 참고했다. 실제 실행 성공 여부는 [검증 기록](#6-현재-검증-상태)을 따른다.

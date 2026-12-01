@@ -130,7 +130,7 @@ Finance 화면의 `src/features/transactions`는 API 요청, 조회·변경 상�
 ### OCI 접속 및 제어 확인(`oci-ssh-check.yml`)
 
 - main의 이미지 발행이 모두 성공하면 CI가 재사용 워크플로를 호출한다. main의 수동 접속 확인도 같은 명령을 사용한다. PR에서는 호출하지 않으며 SSH 단계는 저장소 코드를 checkout하지 않는다.
-- SSH 호스트 키 검증과 원격 임시 파일 제어를 확인한다. 서비스·컨테이너·DB 변경과 배포는 별도 책임이며, 접속 정보와 실행 절차는 [개발 가이드](DEVELOPMENT_GUIDE.md#12-oci-ssh-배포-준비)를 따른다.
+- SSH 호스트 키 검증과 원격 임시 파일 제어를 확인한다. CI가 공통 태그를 입력으로 전달하면 서버에서 Compose 구성·외부 볼륨을 확인하고 이미지를 pull한 뒤 환경 파일 갱신과 컨테이너 교체를 실행한다. 원격 파일 잠금으로 배포를 직렬화하며 태그 없는 수동 접속 확인은 배포하지 않는다. 볼륨 삭제와 자동 롤백은 수행하지 않으며, 접속 정보와 실행 절차는 [개발 가이드](DEVELOPMENT_GUIDE.md#12-oci-ssh-배포-준비)를 따른다.
 
 ### 릴리스 및 배포 목표
 
@@ -146,7 +146,7 @@ AI 호출 성공 여부는 기본 PR 검사·빌드 성공의 조건과 분리�
 
 - Finance와 포털을 각각의 Nginx 컨테이너로 별도 배포한다. 배포 구성의 결정 상태는 [결정 기록](DECISIONS.md)을 따른다.
 - 상시 실행 목표: 앱별 Nginx(React 정적 배포/프록시), Node.js 백엔드. 서버 컨테이너의 통합·분리와 구체적인 서비스 구성은 미확정이다.
-- SQLite는 Finance 서버가 `node:sqlite`로 접근하는 파일이며 별도의 DB 서버 컨테이너를 만들지 않는다. 현재 Compose 초안은 named volume을 `/data`에 연결하고 `FINANCE_DB_PATH=/data/finance.db`를 사용한다. 소스·이미지와 분리해 보관하며 백업·복원과 배포 시 마이그레이션 보호 절차는 후속 설계한다. 구체적인 실행 전제는 [배포 안내](../deploy/README.md)를 따른다.
+- SQLite는 Finance 서버가 `node:sqlite`로 접근하는 파일이며 별도의 DB 서버 컨테이너를 만들지 않는다. Compose는 사전 생성한 외부 named volume을 `/data`에 연결하고 `FINANCE_DB_PATH=/data/finance.db`를 사용한다. 볼륨 수명은 Compose와 분리하며 소스·이미지에 데이터를 포함하지 않는다. 백업·복원과 배포 시 마이그레이션 보호 절차는 후속 설계한다. 볼륨 이름과 준비 절차는 [배포 안내](../deploy/README.md#finance-db-외부-볼륨-준비)를 따른다.
 - 컨테이너 간 필요한 API 통신은 Docker 네트워크에서 서비스 이름과 내부 포트를 사용하는 방향이다. 브라우저에서 실행되는 React 코드는 Docker 내부 서비스 이름으로 직접 접근하지 않는다. 네트워크 범위·포트·도메인·HTTPS·프록시와 접근 제어는 별도 설계한다.
 - Finance와 플랫폼 서버 간 직접 통신은 실제 필요한 기능에 한해 추가한다. 네트워크 연결만을 위해 두 서버가 서로 의존하도록 만들지 않는다.
 - 필요 시 실행: Playwright test runner / Quality Agent / Codex CLI.

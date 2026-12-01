@@ -3,6 +3,12 @@ name: OCI SSH Check
 on:
   workflow_dispatch:
   workflow_call:
+    inputs:
+      image_tag:
+        description: 배포할 공통 이미지 태그. 비어 있으면 접속만 확인한다.
+        required: false
+        type: string
+        default: ""
     secrets:
       OCI_SSH_PRIVATE_KEY:
         required: true
@@ -13,10 +19,10 @@ permissions: {}
 
 jobs:
   ssh-check:
-    name: OCI SSH 접속 및 원격 제어 확인
+    name: OCI SSH 확인 및 이미지 배포
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
-    timeout-minutes: 3
+    timeout-minutes: 15
     steps:
       - name: 서버 호스트 키 검증 및 원격 파일 제어
         shell: bash
@@ -26,6 +32,7 @@ jobs:
           OCI_SSH_PORT: ${{ vars.OCI_SSH_PORT }}
           OCI_SSH_PRIVATE_KEY: ${{ secrets.OCI_SSH_PRIVATE_KEY }}
           OCI_SSH_KNOWN_HOSTS: ${{ secrets.OCI_SSH_KNOWN_HOSTS }}
+          IMAGE_TAG: ${{ inputs.image_tag }}
         run: |
           set -euo pipefail
           : "${OCI_HOST:?OCI_HOST Variable이 필요합니다}"
@@ -33,6 +40,10 @@ jobs:
           : "${OCI_SSH_PORT:?OCI_SSH_PORT Variable이 필요합니다}"
           : "${OCI_SSH_PRIVATE_KEY:?OCI_SSH_PRIVATE_KEY Secret이 필요합니다}"
           : "${OCI_SSH_KNOWN_HOSTS:?OCI_SSH_KNOWN_HOSTS Secret이 필요합니다}"
+          if [[ -n "$IMAGE_TAG" && ! "$IMAGE_TAG" =~ ^[0-9]{8}-[0-9]{6}-[0-9a-f]{7}$ ]]; then
+            printf '이미지 태그 형식이 올바르지 않습니다\n' >&2
+            exit 1
+          fi
 
           umask 077
           ssh_dir=$(mktemp -d)
@@ -54,7 +65,7 @@ jobs:
             -o ServerAliveCountMax=2 \
             -l "$OCI_USER" \
             "$OCI_HOST" \
-            'bash -se' <<'REMOTE'
+            "bash -se -- '$IMAGE_TAG'" <<'REMOTE'
           set -euo pipefail
           whoami
           uname -srm
@@ -69,7 +80,50 @@ jobs:
           test ! -e "$check_file"
           trap - EXIT
           printf 'OCI REMOTE CONTROL OK\n'
+
+          image_tag=$1
+          if [[ -n "$image_tag" ]]; then
+            [[ "$image_tag" =~ ^[0-9]{8}-[0-9]{6}-[0-9a-f]{7}$ ]]
+            deploy_dir="$HOME/frontend-project/devflowops"
+            test -d "$deploy_dir"
+            compose_file="$deploy_dir/compose.yaml"
+            test -f "$compose_file"
+            # 중복 실행이 같은 환경 파일과 컨테이너를 동시에 변경하지 않도록 한다.
+            exec 9> "$deploy_dir/.deploy.lock"
+            flock -w 120 9
+            docker compose version
+            docker volume inspect devflowops-finance-data > /dev/null
+            env_file="$deploy_dir/.env"
+            if [[ -L "$env_file" || ( -e "$env_file" && ! -f "$env_file" ) ]]; then
+              printf '.env는 일반 파일이어야 합니다\n' >&2
+              exit 1
+            fi
+            env_temp=$(mktemp "$deploy_dir/.env.tmp.XXXXXXXXXX")
+            trap 'rm -f -- "$env_temp"' EXIT
+            if [[ -f "$env_file" ]]; then
+              awk '!/^[[:space:]]*(export[[:space:]]+)?IMAGE_TAG[[:space:]]*=/' "$env_file" > "$env_temp"
+            fi
+            printf 'IMAGE_TAG=%s\n' "$image_tag" >> "$env_temp"
+            chmod 600 "$env_temp"
+            # 원격 셸의 기존 태그보다 이번 CI의 태그를 우선한다.
+            export IMAGE_TAG="$image_tag"
+            compose=(docker compose --project-name devflowops --env-file "$env_temp" -f "$compose_file")
+            "${compose[@]}" config --quiet
+            "${compose[@]}" pull
+            mv -f -- "$env_temp" "$env_file"
+            trap - EXIT
+            printf 'OCI IMAGE_TAG 전달 완료: %s\n' "$image_tag"
+            compose=(docker compose --project-name devflowops --env-file "$env_file" -f "$compose_file")
+            "${compose[@]}" up -d --wait --wait-timeout 120
+            "${compose[@]}" ps
+            printf 'OCI 컨테이너 교체 완료: %s\n' "$image_tag"
+          fi
           REMOTE
       - name: 확인 결과 기록
+        env:
+          IMAGE_TAG: ${{ inputs.image_tag }}
         run: |
           printf 'OCI SSH 접속과 임시 파일 생성·읽기·삭제 확인 성공\n' >> "$GITHUB_STEP_SUMMARY"
+          if [[ -n "$IMAGE_TAG" ]]; then
+            printf '\n배포 이미지 태그: `%s`\n대상: `~/frontend-project/devflowops`\n이미지 pull과 컨테이너 교체 완료\n' "$IMAGE_TAG" >> "$GITHUB_STEP_SUMMARY"
+          fi
